@@ -15,7 +15,7 @@ Commands:
   build [variant...]      Build image variants locally (default: web).
   push [variant...]       Build and push variants to the registry.
   variants                List the available variants.
-  sync <path>...          Copy the devcontainer template into target repositories.
+  sync [--usb] <path>...  Copy the template; optionally enable USB access.
   doctor                  Check that the host satisfies the devcontainer prerequisites.
 
 Environment:
@@ -90,7 +90,7 @@ merge_managed_file() {
 }
 
 sync_repo() {
-    local target="$1"
+    local target="$1" enable_usb="$2"
     [[ -d "${target}" ]] || {
         echo "Not a directory: ${target}" >&2
         exit 1
@@ -105,6 +105,13 @@ sync_repo() {
     for name in devcontainer.json docker-compose.devcontainer.yml postAttachCommand.sh; do
         cp "${TEMPLATE_DIR}/.devcontainer/${name}" "${target}/.devcontainer/${name}"
     done
+    if [[ "${enable_usb}" == "true" && ! -e "${target}/.devcontainer/docker-compose.usb.yml" ]]; then
+        cp "${TEMPLATE_DIR}/.devcontainer/docker-compose.usb.yml" "${target}/.devcontainer/docker-compose.usb.yml"
+    fi
+    if [[ -f "${target}/.devcontainer/docker-compose.usb.yml" ]]; then
+        sed -i 's|"docker-compose.devcontainer.yml"|"docker-compose.devcontainer.yml", "docker-compose.usb.yml"|' \
+            "${target}/.devcontainer/devcontainer.json"
+    fi
     cp "${TEMPLATE_DIR}/.python-version" "${target}/.python-version"
     cp "${TEMPLATE_DIR}/.github/workflows/scripts/render-sealed-secrets.sh" \
         "${target}/.github/workflows/scripts/render-sealed-secrets.sh"
@@ -136,6 +143,10 @@ sync_repo() {
         "# --- repository specific additions below ---"
     merge_managed_file "${TEMPLATE_DIR}/.devcontainer/initializeCommand.sh" "${target}/.devcontainer/initializeCommand.sh" \
         "# --- repository specific additions below ---"
+    if [[ -f "${target}/.devcontainer/docker-compose.usb.yml" ]] &&
+        ! grep -qxF "# --- repository specific additions below ---" "${target}/.devcontainer/initializeCommand.sh"; then
+        echo "    USB: initializer is not managed; set HOST_SERIAL_GID in .devcontainer/.env manually." >&2
+    fi
     merge_managed_file "${TEMPLATE_DIR}/.vscode/settings.json" "${target}/.vscode/settings.json" \
         "  // --- repository specific settings below ---" "}"
     merge_managed_file "${TEMPLATE_DIR}/.pre-commit-config.yaml" "${target}/.pre-commit-config.yaml" \
@@ -194,11 +205,16 @@ push)
     ;;
 variants) list_variants ;;
 sync)
+    enable_usb=false
+    if [[ "${1:-}" == "--usb" ]]; then
+        enable_usb=true
+        shift
+    fi
     [[ $# -gt 0 ]] || {
         usage
         exit 1
     }
-    for target in "$@"; do sync_repo "${target}"; done
+    for target in "$@"; do sync_repo "${target}" "${enable_usb}"; done
     ;;
 doctor) doctor ;;
 "" | -h | --help | help) usage ;;

@@ -1,0 +1,9 @@
+# Optional USB access. Customize this file for the project's devices.
+services:
+  devcontainer:
+    group_add:
+      - "${HOST_SERIAL_GID:-${HOST_GID}}"
+    device_cgroup_rules:
+      - "c 188:* rw" # USB serial adapters (/dev/ttyUSB*)
+      - "c 166:* rw" # USB CDC serial devices (/dev/ttyACM*)
+      - "c 189:* rw" # Raw USB devices (/dev/bus/usb/*)

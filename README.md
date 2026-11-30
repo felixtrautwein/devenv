@@ -80,6 +80,29 @@ Project-specific setup steps go into an executable
 `.devcontainer/postAttachCommand.local.sh`, which the shared post-attach script
 runs last.
 
+### USB and serial devices
+
+USB access is opt-in. Enable it when syncing a project, then rebuild its
+devcontainer:
+
+```bash
+/path/to/devenv/bin/devenv sync --usb /path/to/your-project
+```
+
+This adds a Compose override for USB serial (`ttyUSB*` and `ttyACM*`) and raw
+USB devices. Later syncs keep both the override and its customizations. The host
+initializer detects the `dialout` or `uucp` group; set `HOST_SERIAL_GID` to a
+numeric group ID in `.devcontainer/.env` to override it. If the host's group
+changes, update or remove that entry and rebuild. Device permissions and udev
+rules on the Linux host still apply; raw USB devices may need a different group
+or a project-specific rule in the override.
+
+If sync reports that an existing `initializeCommand.sh` has no managed-section
+marker, it is left unchanged; set `HOST_SERIAL_GID` manually in that case.
+
+To disable USB access, remove `.devcontainer/docker-compose.usb.yml`, sync
+again, and rebuild. Existing containers retain their configuration until rebuilt.
+
 ## How the container is wired
 
 - `initializeCommand.sh` runs on the host: it makes sure Docker is available,
@@ -125,4 +148,5 @@ parts.
 
 ```bash
 bash tests/test-sync.sh
+bash tests/test-devcontainer.sh
 ```

@@ -53,6 +53,26 @@ done
 grep -q '^DEVENV_IMAGE=' "${env_file}" ||
     echo "DEVENV_IMAGE=ghcr.io/felixtrautwein/devenv:web" >>"${env_file}"
 
+if [[ -f "${repository_root}/.devcontainer/docker-compose.usb.yml" ]]; then
+    serial_gid="$(sed -n 's/^HOST_SERIAL_GID=//p' "${env_file}" | tail -1)"
+    if [[ -z "${serial_gid}" ]]; then
+        if serial_group="$(getent group dialout || getent group uucp)"; then
+            serial_gid="$(cut -d: -f3 <<<"${serial_group}")"
+            if grep -q '^HOST_SERIAL_GID=' "${env_file}"; then
+                sed -i "s|^HOST_SERIAL_GID=.*|HOST_SERIAL_GID=${serial_gid}|" "${env_file}"
+            else
+                echo "HOST_SERIAL_GID=${serial_gid}" >>"${env_file}"
+            fi
+        else
+            echo "No dialout or uucp group found; set HOST_SERIAL_GID in ${env_file} for serial access." >&2
+        fi
+    fi
+    if [[ -n "${serial_gid}" && ! "${serial_gid}" =~ ^[0-9]+$ ]]; then
+        echo "HOST_SERIAL_GID must be a numeric group ID." >&2
+        exit 1
+    fi
+fi
+
 # `docker compose build` never refreshes an already present base image tag, so a
 # stale (or locally built) DEVENV_IMAGE would silently be reused forever.
 # Set DEVENV_SKIP_PULL=1 in .env when DEVENV_IMAGE is built locally on purpose.
