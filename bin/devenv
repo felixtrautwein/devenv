@@ -100,7 +100,7 @@ sync_repo() {
         "${target}/.devcontainer" \
         "${target}/.vscode" \
         "${target}/.github/workflows/scripts" \
-        "${target}/deployment"
+        "${target}/deployment/k8s"
 
     for name in devcontainer.json docker-compose.devcontainer.yml postAttachCommand.sh; do
         cp "${TEMPLATE_DIR}/.devcontainer/${name}" "${target}/.devcontainer/${name}"
@@ -111,6 +111,16 @@ sync_repo() {
     cp "${TEMPLATE_DIR}/deployment/README.md" "${target}/deployment/README.md"
     cp "${TEMPLATE_DIR}/.github/workflows/refresh-sealed-secrets.yaml" \
         "${target}/.github/workflows/refresh-sealed-secrets.yaml"
+
+    for name in .dockerignore deployment/Dockerfile deployment/start-server.sh \
+        deployment/k8s/namespace.yaml deployment/k8s/deployment.yaml \
+        deployment/k8s/service.yaml deployment/k8s/ingress.yaml deployment/k8s/kustomization.yaml; do
+        if [[ ! -e "${target}/${name}" ]]; then
+            cp "${TEMPLATE_DIR}/${name}" "${target}/${name}"
+        else
+            echo "    kept existing ${target}/${name}"
+        fi
+    done
 
     merge_managed_file \
         "${TEMPLATE_DIR}/.github/workflows/release.yaml" \

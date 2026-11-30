@@ -49,6 +49,13 @@ repository-specific marker is preserved. Project-specific files such as
 `pyproject.toml` are preserved or merged as described below. Then reopen the
 project in the container.
 
+Sync also seeds a deployment Dockerfile, startup script, root `.dockerignore`
+and Kubernetes Namespace, Deployment, Service, Ingress and Kustomization.
+These are copy-once examples: existing files are never overwritten, including
+image digests updated by the release workflow. Customize them and generate
+the cluster-specific SealedSecrets before releasing; see
+[the deployment setup checklist](template/deployment/README.md).
+
 Pick a slimmer image by setting `DEVENV_IMAGE` in `.devcontainer/.env`:
 
 ```dotenv
@@ -113,3 +120,9 @@ repository-specific marker and preserves content below it. It also merges
 replacing repository-specific content. When migrating an existing project,
 diff its files against `template/` and keep only the genuinely project-specific
 parts.
+
+## Testing template sync
+
+```bash
+bash tests/test-sync.sh
+```
